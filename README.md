@@ -40,4 +40,5 @@ Windows 上也可使用 `py -3` 运行。图形界面仅监听本机地址。若
 ## 项目材料
 
 - [第一阶段设计文档](docs/Go-win-phase1-design.docx)
+- [3 分钟功能演示视频（MP4）](https://github.com/wingrew/Go-win/raw/refs/heads/main/docs/Go-win-demo.mp4)
 - [演示步骤与讲稿](docs/演示步骤与讲稿.md)
