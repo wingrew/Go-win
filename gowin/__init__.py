@@ -1,1 +1,1 @@
-"""Two-player Go and Gomoku."""
+"""Local Go, Gomoku and Reversi for human and computer players."""

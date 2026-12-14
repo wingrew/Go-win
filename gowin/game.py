@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from .board import Board, GameError, Stone
+from .reversi import ReversiRules
 from .rules import GoRules, GomokuRules, Outcome, Rules
 
 
@@ -20,17 +21,19 @@ class Game:
     undo_limit = 3
 
     def __init__(self, kind: str, size: int):
-        choices = {"go": GoRules, "gomoku": GomokuRules}
+        choices = {"go": GoRules, "gomoku": GomokuRules, "reversi": ReversiRules}
         if not isinstance(kind, str) or kind not in choices:
-            raise GameError("棋种必须是 go（围棋）或 gomoku（五子棋）。")
+            raise GameError("棋种必须是 go、gomoku 或 reversi。")
         self.kind = kind
         self.rules: Rules = choices[kind]()
         self.board = Board(size)
+        self.rules.opening(self.board)
         self.next_side = Stone.BLACK
         self.passes = 0
         self.outcome: Optional[Outcome] = None
         self.undos_used = 0
         self._turns: list[Turn] = []
+        self._events = []
         self._positions = {bytes(self.board.cells)} if self.rules.tracks_positions else set()
         self._captures = [0, 0, 0]
 
@@ -47,17 +50,19 @@ class Game:
         captured = self.rules.captures(self.board, index, side, self._positions)
         self.board.cells[index] = side
         for removed in captured:
-            self.board.cells[removed] = Stone.EMPTY
+            self.board.cells[removed] = self.rules.replacement(side)
         if self.rules.tracks_positions:
             self._positions.add(bytes(self.board.cells))
         self._captures[side] += len(captured)
+        self._events.append(("play", self.board.coordinate(index)))
         self._turns.append(Turn("play", side, self.passes, index, captured))
         self.passes = 0
-        self.next_side = side.opponent
-        self.outcome = self.rules.after_play(self.board, index, side, self._positions)
+        self.next_side, self.outcome = self.rules.resolve(self.board, index, side, self._positions)
         message = f"{side.label}落子 {self.board.coordinate(index)}"
         if captured:
-            message += f"，提子 {len(captured)} 枚"
+            message += f"，{self.rules.change_label} {len(captured)} 枚"
+        if self.next_side == side and self.outcome is None:
+            message += f"，{side.opponent.label}无合法棋步，自动弃权"
         return self._describe(message + "。")
 
     def pass_turn(self) -> str:
@@ -65,6 +70,7 @@ class Game:
         if not self.rules.allows_pass:
             raise GameError("只有围棋支持虚着。")
         side = self.next_side
+        self._events.append(("pass",))
         self._turns.append(Turn("pass", side, self.passes))
         self.passes += 1
         self.next_side = side.opponent
@@ -75,6 +81,7 @@ class Game:
     def resign(self) -> str:
         self._require_active()
         side = self.next_side
+        self._events.append(("resign",))
         self._turns.append(Turn("resign", side, self.passes))
         self.outcome = Outcome(side.opponent, f"{side.label}认负")
         return self.outcome.message
@@ -85,6 +92,7 @@ class Game:
         if self.undos_used >= self.undo_limit:
             raise GameError("本局悔棋次数已用完。")
         turn = self._turns.pop()
+        self._events.append(("undo",))
         if turn.index is not None:
             if self.rules.tracks_positions:
                 self._positions.remove(bytes(self.board.cells))
@@ -102,6 +110,21 @@ class Game:
         if self.outcome is None:
             return message
         return f"{message}{self.outcome.message}"
+
+    def legal_moves(self):
+        if self.outcome is None:
+            yield from self.rules.moves(self.board, self.next_side, self._positions)
+
+    @property
+    def turn_count(self):
+        return len(self._turns)
+
+    @property
+    def event_count(self):
+        return len(self._events)
+
+    def events(self):
+        return tuple(self._events)
 
     def action_log(self) -> list[list[str]]:
         return [
@@ -125,4 +148,6 @@ class Game:
             "captures": self._captures[1:],
             "last": last,
             "allows_pass": self.rules.allows_pass,
+            "discs": [self.board.cells.count(Stone.BLACK), self.board.cells.count(Stone.WHITE)],
+            "legal": [i for i, _ in self.legal_moves()] if self.kind == "reversi" else [],
         }

@@ -1,4 +1,4 @@
-"""Board geometry and public coordinates, shared by both games."""
+"""Board geometry and public coordinates, shared by all game types."""
 
 import re
 from enum import IntEnum

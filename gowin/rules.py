@@ -30,15 +30,35 @@ class Rules(ABC):
     allows_pass = False
     tracks_positions = False
 
+    change_label = "提子"
+
+    def opening(self, board):
+        """The empty board is the default opening."""
+
+    def replacement(self, side):
+        return Stone.EMPTY
+
+    def resolve(self, board, index, side, positions):
+        return side.opponent, self.after_play(board, index, side, positions)
+
     @abstractmethod
     def captures(self, board: Board, index: int, side: Stone,
                  positions: Container[bytes]) -> tuple[int, ...]:
-        """Validate an unoccupied point and return the stones to remove."""
+        """Validate an empty point and return the opposing stones affected."""
 
     @abstractmethod
     def after_play(self, board: Board, index: int, side: Stone,
                    positions: Container[bytes]) -> Optional[Outcome]:
         """Evaluate a committed move."""
+
+    def moves(self, board, side, positions):
+        for index, cell in enumerate(board.cells):
+            if cell == Stone.EMPTY:
+                try:
+                    changed = self.captures(board, index, side, positions)
+                except GameError:
+                    continue
+                yield index, changed
 
     def after_passes(self, board: Board) -> Outcome:
         raise GameError("本棋种不支持虚着。")
