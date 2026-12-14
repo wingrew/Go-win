@@ -19,8 +19,13 @@
   <main>
     <section class="table" aria-label="棋盘">
       <div class="table-head"><h2 id="board-title">棋盘</h2><span id="board-size"></span></div>
+      <div id="seats" class="seats"></div>
       <div class="board-frame">
         <canvas id="board" tabindex="0" aria-label="棋盘。方向键选择落点，回车落子。"></canvas>
+      </div>
+      <div id="playback" class="playback" hidden>
+        <span id="position"></span><input id="seek" type="range" min="0" value="0" aria-label="回放进度">
+        <div><button id="prev">上一步</button> <button id="next">下一步</button> <button id="exit">退出回放</button></div>
       </div>
     </section>
     <aside class="sidebar">
@@ -28,8 +33,10 @@
         <h2 id="setup-title">对局设置</h2>
         <form id="setup">
           <div class="fields">
-            <label>棋种<select id="kind"><option value="gomoku">五子棋</option><option value="go">围棋</option></select></label>
-            <label>棋盘边长<input id="size" type="number" min="8" max="19" value="15" required></label>
+            <label>棋种<select id="kind"><option value="reversi">黑白棋</option><option value="gomoku">五子棋</option><option value="go">围棋</option></select></label>
+            <label>棋盘边长<input id="size" type="number" min="8" max="19" value="8" required></label>
+            <label>黑方角色<select id="black"></select></label>
+            <label>白方角色<select id="white"></select></label>
           </div>
           <button id="start" class="primary" type="submit">开始新局</button>
         </form>
@@ -38,6 +45,7 @@
         <h2 id="status-title">对局状态</h2>
         <div id="status" class="status" aria-live="polite"></div>
         <div class="actions">
+          <button id="pause-ai" hidden type="button">暂停 AI</button>
           <button id="restart" type="button">重新开始</button>
           <button id="undo" type="button">悔棋</button>
           <button id="pass" type="button">虚着</button>
@@ -45,16 +53,28 @@
         </div>
       </section>
       <section class="card" aria-labelledby="files-title">
-        <h2 id="files-title">存档</h2>
+        <h2 id="files-title">存档与回放</h2>
         <div class="actions">
           <button id="save" type="button">保存局面</button>
           <button id="load" type="button">读取存档</button>
+          <button id="replay">回放当前局</button><button id="open-record">打开录像</button>
           <input id="file" type="file" accept=".json,application/json" hidden>
         </div>
       </section>
+      <details class="card" id="accounts"><summary>账号与个人录像</summary>
+        <div id="signed"></div>
+        <form id="credentials">
+          <label>席位<select id="seat"><option value="black">黑方</option><option value="white">白方</option></select></label>
+          <label>用户名<input id="name" maxlength="32" autocomplete="off"></label>
+          <label>密码<input id="password" type="password" maxlength="256" autocomplete="off"></label>
+          <div class="actions"><button value="login">登录</button><button value="register">注册并登录</button></div>
+        </form>
+        <div class="actions"><button id="logout">退出账号</button><button id="library">我的录像</button></div>
+        <div id="recordings"></div>
+      </details>
       <p id="feedback" class="feedback" role="status">选择棋种和边长后开始对局。</p>
     </aside>
-    <p id="tips" class="tips">点击交叉点落子。坐标从左到右为 A–S，从上到下为 1–19，范围随棋盘边长变化。围棋双方连续虚着后按面积计分，白方贴 7.5 点。</p>
+    <p id="tips" class="tips">黑白棋点击格子落子，浅色圆点标出合法位置。围棋和五子棋点击交叉点落子。坐标从左到右为 A–S，从上到下为 1–19，范围随棋盘边长变化。围棋双方连续虚着后按面积计分，白方贴 7.5 点。</p>
   </main>
 </body>
 </html>

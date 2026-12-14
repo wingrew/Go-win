@@ -92,3 +92,15 @@ button:disabled { cursor: default; opacity: .43; }
   .masthead { padding: 16px; }
   .board-frame { max-width: 100%; }
 }
+.seats { display: flex; justify-content: center; gap: 12px; margin: 0 0 12px; }
+.seats span { padding: 6px 12px; border: 1px solid var(--line); border-radius: 7px; font-size: 13px; }
+.seats .current { background: #e3eee7; border-color: #94af9e; }
+.playback { margin: 14px auto 0; max-width: 550px; display: grid; gap: 8px; }
+.playback input { width: 100%; accent-color: var(--accent); }
+#accounts summary { cursor: pointer; font-weight: 650; }
+#credentials { margin: 12px 0; display: grid; gap: 8px; }
+#credentials input { width: 100%; padding: 7px; border: 1px solid var(--line); border-radius: 7px; }
+#signed, #recordings { font-size: 13px; margin-top: 8px; color: var(--muted); }
+#recordings button { display: block; margin: 5px 0; }
+.board-frame { max-width: min(100%,60vh); }
+#feedback { order: -1; }

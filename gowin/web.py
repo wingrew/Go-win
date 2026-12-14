@@ -57,10 +57,16 @@ class GuiHandler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.FORBIDDEN, message="请通过本机图形界面的地址访问。")
             return
         path = urlsplit(self.path).path
-        if path == "/api/state":
+        if path in ("/api/state", "/api/library"):
             with self.server.lock:
-                state = self.server.platform.view()
-            self._json(HTTPStatus.OK, state=state)
+                platform = self.server.platform
+                try:
+                    data = ({"library": platform.library()} if path == "/api/library" else
+                            {"state": platform.view(), "logins": platform.logins.copy()})
+                except GameError as error:
+                    self._json(HTTPStatus.BAD_REQUEST, message=str(error))
+                    return
+            self._json(HTTPStatus.OK, **data)
             return
         if path == "/api/archive":
             try:
@@ -87,7 +93,7 @@ class GuiHandler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.FORBIDDEN, message="请求必须来自本机图形界面。")
             return
         path = urlsplit(self.path).path
-        if path not in ("/api/action", "/api/load"):
+        if path not in ("/api/action", "/api/load", "/api/replay"):
             self._json(HTTPStatus.NOT_FOUND, message="未知接口。")
             return
         try:
@@ -98,13 +104,23 @@ class GuiHandler(BaseHTTPRequestHandler):
         with self.server.lock:
             platform = self.server.platform
             try:
-                message = platform.restore(payload) if path == "/api/load" else self._act(platform, payload)
+                if path == "/api/load":
+                    message = platform.restore(payload)
+                elif path == "/api/replay":
+                    message = platform.open_replay(payload)
+                else:
+                    message = self._act(platform, payload)
             except GameError as error:
                 status, message = HTTPStatus.BAD_REQUEST, str(error)
             else:
                 status = HTTPStatus.OK
-            state = platform.view()
-        self._json(status, message=message, state=state)
+            try:
+                state = platform.view()
+            except GameError as error:
+                self._json(HTTPStatus.BAD_REQUEST, message=str(error))
+                return
+            logins = platform.logins.copy()
+        self._json(status, message=message, state=state, logins=logins)
 
     def _body(self) -> bytes:
         try:
@@ -127,7 +143,20 @@ class GuiHandler(BaseHTTPRequestHandler):
             raise GameError("操作格式无效。")
         action = request.get("action")
         if action == "new":
-            return platform.start(request.get("kind"), request.get("size"))
+            return platform.start(request.get("kind"), request.get("size"),
+                                  request.get("black", "human"), request.get("white", "human"))
+        if action in ("register", "login", "logout"):
+            return platform.account(action, request.get("seat"), request.get("name"), request.get("password"))
+        if action == "ai":
+            if not isinstance(request.get("token"), str):
+                raise GameError("AI 回合缺少局面标识。")
+            return platform.ai_step(request["token"])
+        if action == "replay":
+            return platform.open_replay()
+        if action in ("prev", "next", "seek", "exit"):
+            return platform.navigate(action, request.get("position"))
+        if action == "watch":
+            return platform.watch_owned(request.get("id"))
         if action == "restart":
             return platform.restart()
         return platform.act(action, request.get("coordinate"))
